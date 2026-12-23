@@ -51,3 +51,39 @@ def test_score_counts_hits_misses_and_referrals():
         "cases_needing_it": 1, "caught": 0, "recall": 0.0, "raised_when_not_needed": 0,
     }
     assert report["cases"][0]["missed"] == ["convulsions"]
+
+
+def test_sign_lists_cover_every_sign_without_conflicts():
+    from make_sign_lists import CONFLICTS, build_cases, load_schema
+
+    cases = build_cases()
+    assert len(cases) == 150
+    assert sum(1 for c in cases if not c) == 10
+    for c in cases:
+        assert not any(pair <= set(c) for pair in CONFLICTS), c
+    counts = {s: sum(s in c for c in cases) for s in load_schema()}
+    assert min(counts.values()) >= 5
+    assert build_cases() == cases  # same seed, same sheet
+
+
+def test_sheet_to_jsonl_skips_empty_and_skipped_rows(tmp_path):
+    import csv
+    from sheet_to_jsonl import read_sheet
+    from evaluate_extraction import load_valid_signs
+
+    sheet = tmp_path / "writer_a.csv"
+    with open(sheet, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["case_id", "sign_keys", "signs_in_english", "note_for_writer",
+                    "amharic_description", "writer", "skip_reason"])
+        w.writerow(["case-001", "convulsions", "", "", "ልጁ ተንቀጠቀጠ", "A", ""])
+        w.writerow(["case-002", "", "(none)", "", "ልጁ ጤናማ ነው", "", ""])
+        w.writerow(["case-003", "stridor", "", "", "", "", ""])
+        w.writerow(["case-004", "sunken_eyes", "", "", "x", "", "doesn't make sense"])
+
+    cases, empty, skipped = read_sheet(sheet, None, load_valid_signs())
+    assert (empty, skipped) == (1, 1)
+    assert cases == [
+        {"id": "case-001", "input": "ልጁ ተንቀጠቀጠ", "signs": ["convulsions"], "writer": "A"},
+        {"id": "case-002", "input": "ልጁ ጤናማ ነው", "signs": []},
+    ]

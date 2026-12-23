@@ -40,7 +40,7 @@ Needs Python 3.10 or later. The engine itself uses only the standard library.
 
 ```bash
 pip install pytest
-PYTHONPATH=src pytest            # 18 tests
+PYTHONPATH=src pytest            # 20 tests
 PYTHONPATH=src python src/protocol/engine.py
 ```
 
@@ -98,6 +98,23 @@ Test file format, one case per line:
 {"id": "case-001", "input": "<Amharic description>", "signs": ["not_feeding_well", "high_temp_38_plus"]}
 ```
 
+### Making the human-written test set
+
+`evaluation/test_set_sheet.csv` has 150 imaginary infants, made by `evaluation/make_sign_lists.py`: every sign on its own, every danger sign next to an ordinary sign, clinically meaningful pairs, 10 healthy infants, and 2 to 3 sign combinations that put each sign in 8 or 9 cases. Signs that can't be true together (high and low temperature, for example) are never paired.
+
+For each row, the writer reads the signs in English and writes in `amharic_description` how they would describe that infant to a colleague, in their own words:
+
+- mention every listed sign and nothing else, including for the healthy infants
+- don't translate the English word for word, and don't look at the training data first
+- if a combination makes no sense, write why in `skip_reason` and leave the description empty
+- put your name or initials in `writer`
+
+Several writers can each fill a copy. Then build the test file:
+
+```bash
+python evaluation/sheet_to_jsonl.py writer_a.csv writer_b.csv --out test.jsonl
+```
+
 **Use descriptions written by people, not the synthetic validation split.** The synthetic data repeats a small set of template phrases: the 2,600 examples contain only 1,474 distinct descriptions, and in a random 10% split about half of the held-out descriptions also appear word for word in the training 90%. A score on that split would mostly measure memorisation. No evaluation numbers are reported yet.
 
 ## Known issues
@@ -119,5 +136,5 @@ train/
   train.ipynb                       two-stage LoRA fine-tuning (Kaggle)
   export_gguf.ipynb                 GGUF export and CPU speed check
   kernel-metadata.json, runtime.json  Kaggle kernel settings
-evaluation/evaluate_extraction.py   extractor evaluation against a human-written test set
+evaluation/                         test sheet, sheet-to-JSONL converter and extractor evaluation
 ```

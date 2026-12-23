@@ -36,9 +36,9 @@ class ClinicalDecision:
     unresolved: list[str] = field(default_factory=list)  # nodes with no classification
 
     def to_dict(self) -> dict:
-        return{
+        return {
             "input_signs": self.input_signs,
-            "classifcations": [asdict(c) for c in self.Classifications],
+            "classifications": [asdict(c) for c in self.classifications],
             "unresolved_nodes": self.unresolved,
         }
 

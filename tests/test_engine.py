@@ -93,3 +93,16 @@ def test_plan_c_refer_urgently():
         "infant_can_drink": False,
     })
     assert result["branch"] == "refer_urgently"
+
+def test_to_dict_is_json_serialisable():
+    engine = IMCIEngine(PROTOCOL_PATH)
+    decision = engine.evaluate(["not_feeding_well", "high_temp_38_plus"])
+    result = decision.to_dict()
+
+    assert set(result) == {"input_signs", "classifications", "unresolved_nodes"}
+    assert result["input_signs"] == ["high_temp_38_plus", "not_feeding_well"]
+    names = [c["name"] for c in result["classifications"]]
+    assert names[0] == "POSSIBLE_SERIOUS_BACTERIAL_INFECTION"
+    assert result["classifications"][0]["matched_signs"] == ["not_feeding_well", "high_temp_38_plus"]
+    assert result["unresolved_nodes"] == decision.unresolved
+    json.dumps(result, ensure_ascii=False)

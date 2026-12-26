@@ -61,7 +61,7 @@ decision.to_dict()            # {"input_signs": [...], "classifications": [...],
 
 - **Stage 1, Amharic health language:** LoRA (r=16, all attention and MLP projections) on the Amharic (`Amh_Eth`) rows of the AfriHealth question-answer data, 2 epochs at learning rate 2e-4.
 - **Stage 2, sign extraction:** the same adapter trained for 3 more epochs at 1e-4 on `data/synthetic/extraction_train.jsonl`, 2,600 Amharic description → JSON examples made by `data/synthetic/genrate_extraction_data.py` (1 to 3 signs per example, plus 100 "no signs" examples).
-- The final adapter is saved to `/kaggle/working/qwen_imci_extractor` and pushed to a private Hugging Face repo.
+- The final adapter is saved to `/kaggle/working/qwen_imci_extractor` and pushed to Hugging Face.
 
 The Hugging Face write token is read from a Kaggle secret, a Colab secret or the `HF_TOKEN` environment variable. Never paste a token into the notebook. On Kaggle, add it under **Add-ons → Secrets** with the name `HF_TOKEN`.
 
@@ -73,7 +73,23 @@ python data/synthetic/genrate_extraction_data.py
 
 ## Exporting to GGUF for CPU use
 
-`train/export_gguf.ipynb` loads the Stage 2 adapter, merges it, writes a 4-bit `Q4_K_M` GGUF with Unsloth, then loads it with `llama-cpp-python` on CPU only and records load time, median latency and tokens per second in `cpu_speed.json`. It needs a GPU runtime for the conversion step and the `HF_TOKEN` secret to read the private adapter repo.
+`train/export_gguf.ipynb` merges the adapter, writes an 8-bit `Q8_0` GGUF (3.29 GB), checks it against the original model and uploads it to [Migbar/qwen-imci-extractor](https://huggingface.co/Migbar/qwen-imci-extractor). It needs a GPU runtime and the `HF_TOKEN` secret. On a 4-thread Kaggle CPU the GGUF takes about 7 seconds per description.
+
+Two things matter for this model:
+
+- **Merge into the 4-bit base it was trained on.** The first export merged the adapter into the full-precision Qwen weights. It then missed danger signs and invented sign names, and one severe dehydration case came out as no dehydration.
+- **Don't compress below Q8.** Lower-bit versions lose signs even with the right merge.
+
+| Version | Merged into | Exact, out of 60 |
+|---|---|---|
+| Adapter, no export | - | 59 |
+| **Q8_0** | 4-bit base | **59** |
+| Q5_K_M | 4-bit base | 53 |
+| Q4_K_M | 4-bit base | 3 |
+| Q5_K_M | 16-bit base | 41 |
+| Q4_K_M | 16-bit base | 33 |
+
+The 60 cases are new combinations of phrases from the training templates. They show whether the export kept the model's behaviour, not how accurate the model is on real descriptions.
 
 ## Evaluation
 
@@ -86,7 +102,7 @@ python data/synthetic/genrate_extraction_data.py
 
 ```bash
 # run the GGUF model on CPU (pip install llama-cpp-python)
-python evaluation/evaluate_extraction.py --test-file test.jsonl --gguf qwen-imci-extractor.Q4_K_M.gguf --report report.json
+python evaluation/evaluate_extraction.py --test-file test.jsonl --gguf qwen-imci-extractor.Q8_0.gguf --report report.json
 
 # or score outputs produced elsewhere
 python evaluation/evaluate_extraction.py --test-file test.jsonl --predictions outputs.jsonl
@@ -134,7 +150,7 @@ src/protocol/engine.py              rule engine
 tests/                              engine, protocol and evaluation tests
 train/
   train.ipynb                       two-stage LoRA fine-tuning (Kaggle)
-  export_gguf.ipynb                 GGUF export and CPU speed check
+  export_gguf.ipynb                 GGUF export, export check and CPU speed
   kernel-metadata.json, runtime.json  Kaggle kernel settings
 evaluation/                         test sheet, sheet-to-JSONL converter and extractor evaluation
 ```

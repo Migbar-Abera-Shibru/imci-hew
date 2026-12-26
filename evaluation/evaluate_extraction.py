@@ -19,7 +19,7 @@ Two ways to get predictions:
 
 Example:
     python evaluation/evaluate_extraction.py --test-file my_test.jsonl \
-        --gguf models/qwen-imci-extractor-Q4_K_M.gguf --report report.json
+        --gguf models/qwen-imci-extractor.Q8_0.gguf --report report.json
 """
 
 from __future__ import annotations
